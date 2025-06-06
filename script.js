@@ -73,3 +73,95 @@ function renderCharts(tamanhos, cores, materiais) {
         }
     });
 }
+document.addEventListener('DOMContentLoaded', function() {
+    // Menu mobile
+    const navMenuBtn = document.querySelector('.nav__menu__btn');
+    const navLinks = document.querySelector('.nav__links');
+    
+    navMenuBtn.addEventListener('click', function() {
+        navLinks.classList.toggle('open');
+    });
+    
+    // Modal de login/cadastro
+    const modal = document.getElementById('authModal');
+    const loginBtn = document.getElementById('loginBtn');
+    const registerBtn = document.getElementById('registerBtn');
+    const closeBtn = document.querySelector('.close');
+    const showRegister = document.getElementById('showRegister');
+    const showLogin = document.getElementById('showLogin');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    
+    // Abrir modal de login
+    loginBtn.addEventListener('click', function() {
+        modal.style.display = 'block';
+        loginForm.style.display = 'block';
+        registerForm.style.display = 'none';
+    });
+    
+    // Abrir modal de cadastro
+    registerBtn.addEventListener('click', function() {
+        modal.style.display = 'block';
+        loginForm.style.display = 'none';
+        registerForm.style.display = 'block';
+    });
+    
+    // Alternar entre login e cadastro
+    showRegister.addEventListener('click', function(e) {
+        e.preventDefault();
+        loginForm.style.display = 'none';
+        registerForm.style.display = 'block';
+    });
+    
+    showLogin.addEventListener('click', function(e) {
+        e.preventDefault();
+        loginForm.style.display = 'block';
+        registerForm.style.display = 'none';
+    });
+    
+    // Fechar modal
+    closeBtn.addEventListener('click', function() {
+        modal.style.display = 'none';
+    });
+    
+    // Fechar modal ao clicar fora
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            modal.style.display = 'none';
+        }
+    });
+    
+    // Formulário de login
+    document.getElementById('loginFormElement').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        
+        // Aqui você pode adicionar a lógica de autenticação
+        console.log('Login:', email, password);
+        alert('Login realizado com sucesso!');
+        modal.style.display = 'none';
+    });
+    
+    // Formulário de cadastro
+    document.getElementById('registerFormElement').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const name = document.getElementById('registerName').value;
+        const email = document.getElementById('registerEmail').value;
+        const password = document.getElementById('registerPassword').value;
+        const confirmPassword = document.getElementById('registerConfirmPassword').value;
+        
+        if (password !== confirmPassword) {
+            alert('As senhas não coincidem!');
+            return;
+        }
+        
+        // Aqui você pode adicionar a lógica de cadastro
+        console.log('Cadastro:', name, email, password);
+        alert('Cadastro realizado com sucesso!');
+        
+        // Mostrar formulário de login após cadastro
+        loginForm.style.display = 'block';
+        registerForm.style.display = 'none';
+    });
+});

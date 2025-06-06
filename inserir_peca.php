@@ -1,38 +1,20 @@
 <?php
-// Configuração de conexão com o banco de dados
-$host = 'localhost';
-$dbname = 'dashboard_pecas';
-$username = 'root';
-$password = '';
+require_once 'config.php';
 
-try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname", $username, $password);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch (PDOException $e) {
-    die("Erro de conexão: " . $e->getMessage());
-}
-
-// Processar formulário se enviado
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $cor_id = $_POST['cor_id'];
-    $material_id = $_POST['material_id'];
-    $tamanho_id = $_POST['tamanho_id'];
-    
     try {
-        $stmt = $pdo->prepare("INSERT INTO pecas (cor_id, material_id, tamanho_id) VALUES (?, ?, ?)");
-        $stmt->execute([$cor_id, $material_id, $tamanho_id]);
-        
+        $stmt = $pdo->prepare("INSERT INTO tb_prod (cor, material, tamanho) VALUES (?, ?, ?)");
+        $stmt->execute([$_POST['cor'], $_POST['material'], $_POST['tamanho']]);
         header("Location: index.php");
         exit;
     } catch (PDOException $e) {
-        $error = "Erro ao adicionar peça: " . $e->getMessage();
+        $error = "Erro ao cadastrar: " . $e->getMessage();
     }
 }
 
-// Obter opções para os selects
-$cores = $pdo->query("SELECT * FROM cores")->fetchAll(PDO::FETCH_ASSOC);
-$materiais = $pdo->query("SELECT * FROM materiais")->fetchAll(PDO::FETCH_ASSOC);
-$tamanhos = $pdo->query("SELECT * FROM tamanhos")->fetchAll(PDO::FETCH_ASSOC);
+$cores = $pdo->query("SELECT * FROM tb_cor")->fetchAll();
+$materiais = $pdo->query("SELECT * FROM tb_material")->fetchAll();
+$tamanhos = $pdo->query("SELECT * FROM tb_tamanho")->fetchAll();
 ?>
 
 <!DOCTYPE html>
@@ -41,55 +23,59 @@ $tamanhos = $pdo->query("SELECT * FROM tamanhos")->fetchAll(PDO::FETCH_ASSOC);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Adicionar Peça</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        /* Mesmo CSS do index.php */
+    </style>
 </head>
 <body>
-    <div class="container mt-5">
-        <div class="row">
-            <div class="col-md-6 offset-md-3">
-                <div class="card">
-                    <div class="card-header bg-primary text-white">
-                        <h3>Adicionar Nova Peça</h3>
-                    </div>
-                    <div class="card-body">
-                        <?php if (isset($error)): ?>
-                            <div class="alert alert-danger"><?= $error ?></div>
-                        <?php endif; ?>
-                        
-                        <form method="POST">
-                            <div class="mb-3">
-                                <label for="cor_id" class="form-label">Cor</label>
-                                <select class="form-select" id="cor_id" name="cor_id" required>
-                                    <?php foreach ($cores as $cor): ?>
-                                        <option value="<?= $cor['id'] ?>"><?= $cor['nome'] ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="material_id" class="form-label">Material</label>
-                                <select class="form-select" id="material_id" name="material_id" required>
-                                    <?php foreach ($materiais as $material): ?>
-                                        <option value="<?= $material['id'] ?>"><?= $material['nome'] ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="tamanho_id" class="form-label">Tamanho</label>
-                                <select class="form-select" id="tamanho_id" name="tamanho_id" required>
-                                    <?php foreach ($tamanhos as $tamanho): ?>
-                                        <option value="<?= $tamanho['id'] ?>"><?= $tamanho['nome'] ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            
-                            <button type="submit" class="btn btn-primary">Adicionar Peça</button>
-                            <a href="index.php" class="btn btn-secondary">Cancelar</a>
-                        </form>
-                    </div>
-                </div>
+    <div class="sidebar">
+        <h2>Dashboard</h2>
+        <ul>
+            <li><a href="index.php"><span>Voltar</span></a></li>
+        </ul>
+    </div>
+
+    <div class="main-content">
+        <h1>Adicionar Nova Peça</h1>
+        
+        <?php if (isset($error)): ?>
+            <div class="card" style="background: rgba(255, 99, 71, 0.2); margin-bottom: 20px;">
+                <p><?= $error ?></p>
             </div>
+        <?php endif; ?>
+
+        <div class="card">
+            <form method="POST">
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px;">Cor</label>
+                    <select name="cor" style="width: 100%; padding: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.2); color: white; border: none;">
+                        <?php foreach ($cores as $cor): ?>
+                            <option value="<?= $cor['id_cor'] ?>"><?= $cor['cor'] ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px;">Material</label>
+                    <select name="material" style="width: 100%; padding: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.2); color: white; border: none;">
+                        <?php foreach ($materiais as $material): ?>
+                            <option value="<?= $material['id_material'] ?>"><?= $material['material'] ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px;">Tamanho</label>
+                    <select name="tamanho" style="width: 100%; padding: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.2); color: white; border: none;">
+                        <?php foreach ($tamanhos as $tamanho): ?>
+                            <option value="<?= $tamanho['id_tamanho'] ?>"><?= $tamanho['tamanho'] ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                
+                <button type="submit" style="padding: 10px 20px; background: #ff6f61; color: white; border: none; border-radius: 5px; cursor: pointer;">Cadastrar</button>
+            </form>
         </div>
     </div>
 </body>

@@ -1,0 +1,99 @@
+[
+    {
+        "id": "39272f0a62883af6",
+        "type": "tab",
+        "label": "Fluxo 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "4bdbb68e41725a79",
+        "type": "MySQLdatabase",
+        "name": "Conexão DB - CLP Peças",
+        "host": "127.0.0.1",
+        "port": "3306",
+        "db": "db_prod",
+        "tz": "-03:00",
+        "charset": "UTF8"
+    },
+    {
+        "id": "bcf5aef0dd43c738",
+        "type": "mysql",
+        "z": "39272f0a62883af6",
+        "mydb": "4bdbb68e41725a79",
+        "name": "banco de dados",
+        "x": 980,
+        "y": 480,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b8649723edc6f786",
+        "type": "inject",
+        "z": "39272f0a62883af6",
+        "name": "Sinal a cada 5 segundos",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "5",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "object",
+        "payloadType": "date",
+        "x": 330,
+        "y": 420,
+        "wires": [
+            [
+                "68251862d8118e6d"
+            ]
+        ]
+    },
+    {
+        "id": "68251862d8118e6d",
+        "type": "function",
+        "z": "39272f0a62883af6",
+        "name": "Gerar números aleatórios",
+        "func": "var randomCor = Math.floor(Math.random() * 4) + 1;\nvar randomMaterial = Math.floor(Math.random() * 2) + 1;\nvar randomTamanho = Math.floor(Math.random() * 3) + 1;\n\nmsg.payload=[randomCor, randomMaterial, randomTamanho];\n\nmsg.topic =\"INSERT INTO tb_prod(`cor`, `material`, `tamanho`) VALUES (?,?,?);\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 710,
+        "y": 460,
+        "wires": [
+            [
+                "bcf5aef0dd43c738",
+                "0c3125c7765ae904"
+            ]
+        ]
+    },
+    {
+        "id": "0c3125c7765ae904",
+        "type": "debug",
+        "z": "39272f0a62883af6",
+        "name": "Debugar dados",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 960,
+        "y": 660,
+        "wires": []
+    }
+]

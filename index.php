@@ -1,3 +1,111 @@
+<?php
+// Database connection
+$host = '127.0.0.1';
+$dbname = 'db_prod';
+$username = 'root'; // Adjust as needed
+$password = ''; // Adjust as needed
+
+try {
+    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch (PDOException $e) {
+    die("Connection failed: " . $e->getMessage());
+}
+
+// Handle date filter
+$date_filter = "";
+if (isset($_GET['start_date']) && !empty($_GET['start_date'])) {
+    $start_date = $_GET['start_date'];
+    $date_filter .= " AND data_hora >= '$start_date'"; // Removido o alias p.
+}
+if (isset($_GET['end_date']) && !empty($_GET['end_date'])) {
+    $end_date = $_GET['end_date'];
+    $date_filter .= " AND data_hora <= '$end_date 23:59:59'"; // Removido o alias p.
+}
+
+// Handle export to Excel
+if (isset($_POST['export'])) {
+    $filename = "produtos_export_" . date('Ymd') . ".xls";
+    header("Content-Type: application/vnd.ms-excel");
+    header("Content-Disposition: attachment; filename=\"$filename\"");
+
+    // Query to fetch product data with joins
+    $export_query = $pdo->query("
+        SELECT p.id_prod, c.cor, m.material, t.tamanho, DATE_FORMAT(p.data_hora, '%d/%m/%Y %H:%i:%s') as data_hora
+        FROM tb_prod p
+        LEFT JOIN tb_cor c ON p.cor = c.id_cor
+        LEFT JOIN tb_material m ON p.material = m.id_material
+        LEFT JOIN tb_tamanho t ON p.tamanho = t.id_tamanho
+        WHERE 1=1 $date_filter
+        ORDER BY p.id_prod
+    ");
+    $export_data = $export_query->fetchAll(PDO::FETCH_ASSOC);
+
+    // Output column headers
+    if (!empty($export_data)) {
+        echo implode("\t", array_keys($export_data[0])) . "\n";
+        // Output data rows
+        foreach ($export_data as $row) {
+            echo implode("\t", array_values($row)) . "\n";
+        }
+    }
+    exit;
+}
+
+// Fetch data for charts and tables with date filter
+// Colors data
+$cores_query = $pdo->query("SELECT c.cor, COUNT(p.id_prod) as count FROM tb_cor c LEFT JOIN tb_prod p ON c.id_cor = p.cor WHERE 1=1 $date_filter GROUP BY c.id_cor, c.cor");
+$cores_data = $cores_query->fetchAll(PDO::FETCH_ASSOC);
+$cores_labels = array_column($cores_data, 'cor');
+$cores_counts = array_column($cores_data, 'count');
+
+// Materials data
+$materiais_query = $pdo->query("SELECT m.material, COUNT(p.id_prod) as count FROM tb_material m LEFT JOIN tb_prod p ON m.id_material = p.material WHERE 1=1 $date_filter GROUP BY m.id_material, m.material");
+$materiais_data = $materiais_query->fetchAll(PDO::FETCH_ASSOC);
+$materiais_labels = array_column($materiais_data, 'material');
+$materiais_counts = array_column($materiais_data, 'count');
+
+// Sizes data
+$tamanhos_query = $pdo->query("SELECT t.tamanho, COUNT(p.id_prod) as count FROM tb_tamanho t LEFT JOIN tb_prod p ON t.id_tamanho = p.tamanho WHERE 1=1 $date_filter GROUP BY t.id_tamanho, t.tamanho");
+$tamanhos_data = $tamanhos_query->fetchAll(PDO::FETCH_ASSOC);
+$tamanhos_labels = array_column($tamanhos_data, 'tamanho');
+$tamanhos_counts = array_column($tamanhos_data, 'count');
+
+// Monitoring data (by date) - CORRIGIDO: removido o alias p. da consulta
+$monitoramento_query = $pdo->query("SELECT DATE_FORMAT(data_hora, '%d/%m') as data, COUNT(*) as count FROM tb_prod WHERE 1=1 $date_filter GROUP BY DATE(data_hora) ORDER BY data_hora");
+$monitoramento_data = $monitoramento_query->fetchAll(PDO::FETCH_ASSOC);
+$monitoramento_labels = array_column($monitoramento_data, 'data');
+$monitoramento_counts = array_column($monitoramento_data, 'count');
+
+// Daily distribution data for the new chart - CORRIGIDO: removido o alias p. da consulta
+$daily_distribution_query = $pdo->query("
+    SELECT 
+        DATE_FORMAT(data_hora, '%d/%m/%Y') as data_completa,
+        DATE_FORMAT(data_hora, '%d/%m') as data,
+        COUNT(*) as count 
+    FROM tb_prod 
+    WHERE 1=1 $date_filter 
+    GROUP BY DATE(data_hora) 
+    ORDER BY data_hora
+");
+$daily_distribution_data = $daily_distribution_query->fetchAll(PDO::FETCH_ASSOC);
+$daily_distribution_labels = array_column($daily_distribution_data, 'data');
+$daily_distribution_counts = array_column($daily_distribution_data, 'count');
+
+// Products table
+$produtos_query = $pdo->query("SELECT id_prod, CONCAT('Peça ', id_prod) as nome FROM tb_prod WHERE 1=1 $date_filter LIMIT 5");
+$produtos_data = $produtos_query->fetchAll(PDO::FETCH_ASSOC);
+
+// Last monitorings
+$ultimos_monitoramentos_query = $pdo->query("SELECT id_prod, CONCAT('Peça ', id_prod) as peca, DATE_FORMAT(data_hora, '%d/%m/%Y') as data FROM tb_prod WHERE 1=1 $date_filter ORDER BY data_hora DESC LIMIT 5");
+$ultimos_monitoramentos_data = $ultimos_monitoramentos_query->fetchAll(PDO::FETCH_ASSOC);
+
+// Stats with date filter
+$total_pecas = $pdo->query("SELECT COUNT(*) as count FROM tb_prod WHERE 1=1 $date_filter")->fetchColumn();
+$total_cores = $pdo->query("SELECT COUNT(DISTINCT cor) as count FROM tb_prod WHERE cor IS NOT NULL $date_filter")->fetchColumn();
+$total_materiais = $pdo->query("SELECT COUNT(DISTINCT material) as count FROM tb_prod WHERE material IS NOT NULL $date_filter")->fetchColumn();
+$total_monitoramentos = $total_pecas; // Assuming each product is one monitoring
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -101,6 +209,23 @@
             height: 300px;
             margin-bottom: 20px;
         }
+        
+        .date-filter {
+            background-color: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .date-filter label {
+            font-weight: 500;
+            margin-right: 10px;
+        }
+        
+        .date-filter .btn {
+            margin-left: 10px;
+        }
     </style>
 </head>
 <body>
@@ -118,30 +243,21 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">
+                        <a class="nav-link" href="cores.php">
                             <i class="bi bi-palette"></i> Cores
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">
+                        <a class="nav-link" href="materiais.php">
                             <i class="bi bi-box-seam"></i> Materiais
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">
+                        <a class="nav-link" href="monitoramento.php">
                             <i class="bi bi-calendar-check"></i> Monitoramento
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">
-                            <i class="bi bi-clipboard-data"></i> Observações
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">
-                            <i class="bi bi-gear"></i> Configurações
-                        </a>
-                    </li>
+                
                 </ul>
             </div>
 
@@ -151,12 +267,31 @@
                     <h1 class="h2">Visão Geral das Peças</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
                         <div class="btn-group me-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary">Exportar</button>
+                            <form action="<?php echo htmlspecialchars($_SERVER["PHP_SELF"]); ?>" method="post">
+                                <button type="submit" name="export" value="Export to Excel" class="btn btn-sm btn-outline-secondary">Exportar</button>
+                            </form>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle">
-                            <i class="bi bi-calendar"></i> Este mês
-                        </button>
                     </div>
+                </div>
+
+                <!-- Date Filter -->
+                <div class="date-filter">
+                    <form method="GET" action="" class="row g-3 align-items-center">
+                        <div class="col-md-4">
+                            <label for="start_date">Data Inicial:</label>
+                            <input type="date" class="form-control" id="start_date" name="start_date" 
+                                   value="<?php echo isset($_GET['start_date']) ? htmlspecialchars($_GET['start_date']) : ''; ?>">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="end_date">Data Final:</label>
+                            <input type="date" class="form-control" id="end_date" name="end_date" 
+                                   value="<?php echo isset($_GET['end_date']) ? htmlspecialchars($_GET['end_date']) : ''; ?>">
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-primary">Filtrar</button>
+                            <button type="button" class="btn btn-secondary" onclick="resetDates()">Limpar</button>
+                        </div>
+                    </form>
                 </div>
 
                 <!-- Stats Cards -->
@@ -164,7 +299,7 @@
                     <div class="col-md-3">
                         <div class="card stat-card">
                             <div class="card-body">
-                                <div class="value">9</div>
+                                <div class="value"><?php echo $total_pecas; ?></div>
                                 <div class="label">Peças Cadastradas</div>
                                 <i class="bi bi-box-seam" style="font-size: 2rem; color: var(--accent-color);"></i>
                             </div>
@@ -173,7 +308,7 @@
                     <div class="col-md-3">
                         <div class="card stat-card">
                             <div class="card-body">
-                                <div class="value">7</div>
+                                <div class="value"><?php echo $total_cores; ?></div>
                                 <div class="label">Cores Diferentes</div>
                                 <i class="bi bi-palette" style="font-size: 2rem; color: var(--accent-color);"></i>
                             </div>
@@ -182,7 +317,7 @@
                     <div class="col-md-3">
                         <div class="card stat-card">
                             <div class="card-body">
-                                <div class="value">5</div>
+                                <div class="value"><?php echo $total_materiais; ?></div>
                                 <div class="label">Materiais Diferentes</div>
                                 <i class="bi bi-gear" style="font-size: 2rem; color: var(--accent-color);"></i>
                             </div>
@@ -191,7 +326,7 @@
                     <div class="col-md-3">
                         <div class="card stat-card">
                             <div class="card-body">
-                                <div class="value">9</div>
+                                <div class="value"><?php echo $total_monitoramentos; ?></div>
                                 <div class="label">Monitoramentos</div>
                                 <i class="bi bi-calendar-check" style="font-size: 2rem; color: var(--accent-color);"></i>
                             </div>
@@ -204,7 +339,7 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header">
-                                Distribuição de Cores - Peça 1
+                                Distribuição de Cores
                             </div>
                             <div class="card-body">
                                 <div class="chart-container">
@@ -216,7 +351,7 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header">
-                                Distribuição de Materiais - Peça 1
+                                Distribuição de Materiais
                             </div>
                             <div class="card-body">
                                 <div class="chart-container">
@@ -232,7 +367,7 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header">
-                                Tamanhos Observados - Peça 1
+                                Tamanhos Observados
                             </div>
                             <div class="card-body">
                                 <div class="chart-container">
@@ -249,6 +384,22 @@
                             <div class="card-body">
                                 <div class="chart-container">
                                     <canvas id="monitoramentoChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- New Chart Row - Daily Distribution -->
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                Distribuição Diária de Peças
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="dailyDistributionChart"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -273,46 +424,16 @@
                                             </tr>
                                         </thead>
                                         <tbody>
+                                            <?php foreach ($produtos_data as $produto): ?>
                                             <tr>
-                                                <td>1</td>
-                                                <td>Peça 1</td>
+                                                <td><?php echo htmlspecialchars($produto['id_prod']); ?></td>
+                                                <td><?php echo htmlspecialchars($produto['nome']); ?></td>
                                                 <td>
                                                     <button class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></button>
                                                     <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></button>
                                                 </td>
                                             </tr>
-                                            <tr>
-                                                <td>2</td>
-                                                <td>Peça 2</td>
-                                                <td>
-                                                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></button>
-                                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></button>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td>3</td>
-                                                <td>Peça 3</td>
-                                                <td>
-                                                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></button>
-                                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></button>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td>4</td>
-                                                <td>Peça 4</td>
-                                                <td>
-                                                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></button>
-                                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></button>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td>5</td>
-                                                <td>Peça 5</td>
-                                                <td>
-                                                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></button>
-                                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></button>
-                                                </td>
-                                            </tr>
+                                            <?php endforeach; ?>
                                         </tbody>
                                     </table>
                                 </div>
@@ -335,31 +456,13 @@
                                             </tr>
                                         </thead>
                                         <tbody>
+                                            <?php foreach ($ultimos_monitoramentos_data as $monitoramento): ?>
                                             <tr>
-                                                <td>8</td>
-                                                <td>Peça 1</td>
-                                                <td>01/04/2025</td>
+                                                <td><?php echo htmlspecialchars($monitoramento['id_prod']); ?></td>
+                                                <td><?php echo htmlspecialchars($monitoramento['peca']); ?></td>
+                                                <td><?php echo htmlspecialchars($monitoramento['data']); ?></td>
                                             </tr>
-                                            <tr>
-                                                <td>9</td>
-                                                <td>Peça 1</td>
-                                                <td>02/04/2025</td>
-                                            </tr>
-                                            <tr>
-                                                <td>7</td>
-                                                <td>Peça 1</td>
-                                                <td>22/03/2025</td>
-                                            </tr>
-                                            <tr>
-                                                <td>6</td>
-                                                <td>Peça 1</td>
-                                                <td>21/03/2025</td>
-                                            </tr>
-                                            <tr>
-                                                <td>5</td>
-                                                <td>Peça 1</td>
-                                                <td>20/03/2025</td>
-                                            </tr>
+                                            <?php endforeach; ?>
                                         </tbody>
                                     </table>
                                 </div>
@@ -373,21 +476,26 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        // Function to reset date filters
+        function resetDates() {
+            document.getElementById('start_date').value = '';
+            document.getElementById('end_date').value = '';
+            window.location.href = window.location.pathname;
+        }
+
         // Cores Chart
         const coresCtx = document.getElementById('coresChart').getContext('2d');
         const coresChart = new Chart(coresCtx, {
             type: 'doughnut',
             data: {
-                labels: ['Cinza', 'Vermelho', 'Branco', 'Amarelo', 'Azul', 'Verde'],
+                labels: <?php echo json_encode($cores_labels); ?>,
                 datasets: [{
-                    data: [10, 20, 15, 20, 20, 15],
+                    data: <?php echo json_encode($cores_counts); ?>,
                     backgroundColor: [
-                        '#808080',
-                        '#FF0000',
-                        '#FFFFFF',
-                        '#FFFF00',
-                        '#0000FF',
-                        '#00FF00'
+                        '#00FF00', // Verde
+                        '#FFFF00', // Amarelo
+                        '#FF0000', // Vermelho
+                        '#0000FF'  // Azul
                     ],
                     borderWidth: 1
                 }]
@@ -402,7 +510,7 @@
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return `${context.label}: ${context.raw}%`;
+                                return `${context.label}: ${context.raw}`;
                             }
                         }
                     }
@@ -415,15 +523,13 @@
         const materiaisChart = new Chart(materiaisCtx, {
             type: 'bar',
             data: {
-                labels: ['Ferro', 'Plástico', 'Cobre', 'Alumínio'],
+                labels: <?php echo json_encode($materiais_labels); ?>,
                 datasets: [{
-                    label: 'Porcentagem',
-                    data: [10, 20, 30, 40],
+                    label: 'Quantidade',
+                    data: <?php echo json_encode($materiais_counts); ?>,
                     backgroundColor: [
-                        '#2c3e50',
-                        '#3498db',
-                        '#e74c3c',
-                        '#f39c12'
+                        '#2c3e50', // Metal
+                        '#3498db'  // Plástico
                     ],
                     borderWidth: 1
                 }]
@@ -434,10 +540,9 @@
                 scales: {
                     y: {
                         beginAtZero: true,
-                        max: 100,
                         title: {
                             display: true,
-                            text: 'Porcentagem (%)'
+                            text: 'Quantidade'
                         }
                     }
                 },
@@ -445,7 +550,7 @@
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return `${context.raw}%`;
+                                return `${context.raw}`;
                             }
                         }
                     }
@@ -458,10 +563,10 @@
         const tamanhosChart = new Chart(tamanhosCtx, {
             type: 'line',
             data: {
-                labels: ['Obs 1', 'Obs 2', 'Obs 3', 'Obs 4', 'Obs 5', 'Obs 6'],
+                labels: <?php echo json_encode($tamanhos_labels); ?>,
                 datasets: [{
-                    label: 'Tamanho',
-                    data: [1, 2, 3, 4, 5, 34],
+                    label: 'Quantidade',
+                    data: <?php echo json_encode($tamanhos_counts); ?>,
                     borderColor: '#2ecc71',
                     backgroundColor: 'rgba(46, 204, 113, 0.1)',
                     fill: true,
@@ -476,7 +581,7 @@
                         beginAtZero: true,
                         title: {
                             display: true,
-                            text: 'Tamanho'
+                            text: 'Quantidade'
                         }
                     }
                 }
@@ -488,10 +593,10 @@
         const monitoramentoChart = new Chart(monitoramentoCtx, {
             type: 'bar',
             data: {
-                labels: ['16/03', '17/03', '18/03', '19/03', '20/03', '21/03', '22/03', '01/04', '02/04'],
+                labels: <?php echo json_encode($monitoramento_labels); ?>,
                 datasets: [{
                     label: 'Monitoramentos',
-                    data: [1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    data: <?php echo json_encode($monitoramento_counts); ?>,
                     backgroundColor: '#3498db'
                 }]
             },
@@ -503,6 +608,51 @@
                         beginAtZero: true,
                         ticks: {
                             stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+
+        // Daily Distribution Chart
+        const dailyDistributionCtx = document.getElementById('dailyDistributionChart').getContext('2d');
+        const dailyDistributionChart = new Chart(dailyDistributionCtx, {
+            type: 'line',
+            data: {
+                labels: <?php echo json_encode($daily_distribution_labels); ?>,
+                datasets: [{
+                    label: 'Peças Cadastradas',
+                    data: <?php echo json_encode($daily_distribution_counts); ?>,
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    fill: true,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Quantidade de Peças'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Data'
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            title: function(context) {
+                                return <?php echo json_encode(array_column($daily_distribution_data, 'data_completa')); ?>[context[0].dataIndex];
+                            }
                         }
                     }
                 }
