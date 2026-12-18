@@ -1,0 +1,5 @@
+
+# Configuração privada local
+.env
+.env.*
+!.env.example

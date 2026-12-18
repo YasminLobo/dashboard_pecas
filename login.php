@@ -1,15 +1,21 @@
 <?php
 // Conexão com o banco de dados
-$host = 'localhost';
-$dbname = 'seu_banco';
-$username = 'seu_usuario';
-$password = 'sua_senha';
+$host = getenv('LOGIN_DB_HOST');
+$dbname = getenv('LOGIN_DB_NAME');
+$username = getenv('LOGIN_DB_USER');
+$password = getenv('LOGIN_DB_PASSWORD');
+
+if (!$host || !$dbname || !$username || $password === false || $password === '') {
+    http_response_code(503);
+    exit('Banco de login não configurado.');
+}
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ATTR_ERRMODE_EXCEPTION);
 } catch(PDOException $e) {
-    die("Erro na conexão: " . $e->getMessage());
+    http_response_code(503);
+    exit('Banco de login indisponível.');
 }
 
 // Processar formulários

@@ -20,3 +20,11 @@ php -S 127.0.0.1:8000
 ~~~
 
 Abra [a página inicial](http://127.0.0.1:8000/). O servidor PHP sozinho não configura o banco de dados.
+
+## Configuração privada
+
+Defina as variáveis no ambiente do servidor, fora da pasta pública. O PHP não lê arquivos .env automaticamente.
+
+- Login: `LOGIN_DB_HOST`, `LOGIN_DB_NAME`, `LOGIN_DB_USER`, `LOGIN_DB_PASSWORD`.
+- Painel: `DB_PASSWORD` é obrigatória. Use uma conta com privilégios mínimos e senha própria antes de qualquer implantação.
+- Relatórios por e-mail: `SMTP_HOST`, `SMTP_USER` (endereço do remetente) e `SMTP_PASSWORD`.

@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: index.php");
         exit;
     } catch (PDOException $e) {
-        $error = "Erro ao cadastrar: " . $e->getMessage();
+        $error = "Erro ao cadastrar.";
     }
 }
 

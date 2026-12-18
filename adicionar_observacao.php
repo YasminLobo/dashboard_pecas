@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: observacoes.php?success=1");
         exit;
     } catch (PDOException $e) {
-        $error = "Erro ao salvar observação: " . $e->getMessage();
+        $error = "Erro ao salvar observação.";
     }
 }
 ?>

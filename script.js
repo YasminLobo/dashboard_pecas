@@ -134,11 +134,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Formulário de login
     document.getElementById('loginFormElement').addEventListener('submit', function(e) {
         e.preventDefault();
-        const email = document.getElementById('loginEmail').value;
-        const password = document.getElementById('loginPassword').value;
         
         // Aqui você pode adicionar a lógica de autenticação
-        console.log('Login:', email, password);
         alert('Login realizado com sucesso!');
         modal.style.display = 'none';
     });
@@ -146,8 +143,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Formulário de cadastro
     document.getElementById('registerFormElement').addEventListener('submit', function(e) {
         e.preventDefault();
-        const name = document.getElementById('registerName').value;
-        const email = document.getElementById('registerEmail').value;
         const password = document.getElementById('registerPassword').value;
         const confirmPassword = document.getElementById('registerConfirmPassword').value;
         
@@ -157,7 +152,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         // Aqui você pode adicionar a lógica de cadastro
-        console.log('Cadastro:', name, email, password);
         alert('Cadastro realizado com sucesso!');
         
         // Mostrar formulário de login após cadastro

@@ -41,15 +41,18 @@ if (isset($_POST['enviar_email'])) {
     try {
         // Configurações do servidor SMTP
         $mail->isSMTP();
-        $mail->Host = 'smtp.example.com'; // Substitua pelo seu servidor SMTP
+        $mail->Host = getenv('SMTP_HOST');
         $mail->SMTPAuth = true;
-        $mail->Username = 'seu@email.com'; // Seu e-mail
-        $mail->Password = 'sua_senha'; // Sua senha
+        $mail->Username = getenv('SMTP_USER');
+        $mail->Password = getenv('SMTP_PASSWORD');
+        if ($mail->Password === false || $mail->Password === '') {
+            throw new RuntimeException('SMTP não configurado.');
+        }
         $mail->SMTPSecure = 'tls';
         $mail->Port = 587;
         
         // Remetente e destinatário
-        $mail->setFrom('sistema@seusite.com', 'Sistema de Peças');
+        $mail->setFrom($mail->Username, 'Sistema de Peças');
         $mail->addAddress($configuracoes['email_notificacao']);
         
         // Conteúdo do e-mail
@@ -79,10 +82,10 @@ if (isset($_POST['enviar_email'])) {
         if($mail->send()) {
             $_SESSION['mensagem'] = "Relatório enviado para ".$configuracoes['email_notificacao'];
         } else {
-            $_SESSION['erro'] = "Erro ao enviar e-mail: " . $mail->ErrorInfo;
+            $_SESSION['erro'] = "Não foi possível enviar o relatório. Verifique a configuração do e-mail.";
         }
     } catch (Exception $e) {
-        $_SESSION['erro'] = "Erro no envio: " . $e->getMessage();
+        $_SESSION['erro'] = "Não foi possível enviar o relatório. Verifique a configuração do e-mail.";
     }
     
     header("Location: configuracoes.php");
